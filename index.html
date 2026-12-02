@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17151b">
+  <meta name="description" content="현대 일상 로맨스 비주얼 노벨">
+  <title>After Hours — 비주얼 노벨</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="game" aria-label="비주얼 노벨">
+    <header class="topbar">
+      <a class="wordmark" href="./" aria-label="처음으로">AFTER HOURS<span> / VISUAL NOVEL</span></a>
+      <div class="top-actions">
+        <button id="save-btn" class="quiet-button" type="button">저장</button>
+        <button id="load-btn" class="quiet-button" type="button">불러오기</button>
+        <button id="log-btn" class="quiet-button" type="button">대화 기록</button>
+        <button id="settings-btn" class="quiet-button" type="button">설정</button>
+      </div>
+    </header>
+
+    <section class="stage" id="stage" aria-label="게임 장면">
+      <div class="scene-art" id="scene-art"></div>
+      <div class="scene-shade"></div>
+      <div class="scene-caption">
+        <span class="chapter-label" id="chapter-label">PROLOGUE</span>
+        <span class="scene-label" id="scene-label">퇴근 후, 작은 카페</span>
+      </div>
+      <div class="character-layer" id="character-layer" aria-hidden="true"></div>
+      <div class="hud">
+        <div class="date-pill" id="date-pill">금요일 · 20:14</div>
+        <div class="affection-pill" id="affection-pill">♥ 호감도 <span id="affection-value">0</span></div>
+      </div>
+      <div class="dialogue-panel" id="dialogue-panel">
+        <div class="speaker-row"><span class="speaker-name" id="speaker-name">나레이션</span><span class="speaker-line"></span></div>
+        <p class="dialogue-text" id="dialogue-text" aria-live="polite"></p>
+        <div class="dialogue-footer">
+          <span id="progress-label">DAY 01 · 1 / 1</span>
+          <button id="next-btn" class="next-button" type="button">다음 <span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+      <div id="choice-layer" class="choice-layer" hidden></div>
+      <div id="overlay" class="overlay" hidden>
+        <section class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+          <button id="overlay-close" class="overlay-close" aria-label="닫기" type="button">×</button>
+          <p class="eyebrow">AFTER HOURS</p>
+          <h2 id="overlay-title">설정</h2>
+          <div id="overlay-content"></div>
+        </section>
+      </div>
+    </section>
+    <footer class="statusbar">
+      <span>DEMO BUILD 0.1.0</span>
+      <span>모든 등장인물은 성인입니다.</span>
+      <span id="status-message">자동 저장은 이 기기의 브라우저에 보관됩니다.</span>
+    </footer>
+  </main>
+  <script src="js/story.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
