@@ -1,7 +1,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const STORAGE_KEY = "after-hours-save-v1";
-  const state = { node: window.STORY.start, affection: 0, history: [], seen: [], textSize: "normal" };
+  const freshRelationships = () => Object.fromEntries(Object.keys(window.STORY.characters || {}).map((id) => [id, { affection: 0, trust: 0, obsession: 0 }]));
+  const state = { node: window.STORY.start, affection: 0, relationships: freshRelationships(), history: [], seen: [], textSize: "normal" };
   const els = {
     sceneArt: $("scene-art"), character: $("character-layer"), chapter: $("chapter-label"),
     scene: $("scene-label"), date: $("date-pill"), affection: $("affection-value"),
@@ -19,6 +20,7 @@
     els.chapter.textContent = scene.chapter || "CHAPTER";
     els.scene.textContent = scene.location || "";
     els.date.textContent = scene.date || "";
+    state.affection = Object.values(state.relationships).reduce((sum, r) => sum + r.affection, 0);
     els.affection.textContent = state.affection;
     els.speaker.textContent = scene.speaker || "";
     els.text.textContent = scene.text || "";
@@ -75,7 +77,7 @@
       }
       button.addEventListener("click", () => {
         state.history.push({ speaker: els.speaker.textContent, text: els.text.textContent });
-        state.affection += Number(choice.affection || 0);
+        applyEffects(choice.effects || {});
         state.node = choice.next;
         render();
       });
@@ -83,12 +85,35 @@
     });
   }
 
+  function applyEffects(effects) {
+    Object.entries(effects).forEach(([id, changes]) => {
+      if (!state.relationships[id]) return;
+      Object.entries(changes).forEach(([key, delta]) => {
+        if (!(key in state.relationships[id])) return;
+        state.relationships[id][key] = Math.max(0, Math.min(10, state.relationships[id][key] + Number(delta || 0)));
+      });
+    });
+  }
+  function resolveEnding() {
+    const r = state.relationships;
+    if (r.mio && r.mio.obsession >= 4 && r.mio.trust <= 1) return "ending_obsession";
+    const scores = Object.entries(r).map(([id, v]) => [id, v.affection + v.trust]).sort((a, b) => b[1] - a[1]);
+    if (!scores.length || scores[0][1] < 3) return "ending_lonely";
+    return ({ haru: "ending_haru", mio: "ending_mio", rin: "ending_rin" })[scores[0][0]] || "ending_lonely";
+  }
   function advance() {
     const scene = currentScene();
     if (scene.choices) return;
+    if (scene.resolveEnding) {
+      state.node = resolveEnding();
+      render();
+      setStatus("관계 수치와 선택에 따라 엔딩이 결정되었습니다.");
+      return;
+    }
     if (scene.ending || !scene.next) {
       state.node = window.STORY.start;
       state.affection = 0;
+      state.relationships = freshRelationships();
       state.history = [];
       state.seen = [];
       render();
@@ -126,6 +151,8 @@
       const data = JSON.parse(raw);
       if (!window.STORY.scenes[data.node]) throw new Error("invalid node");
       state.node = data.node;
+      state.relationships = data.relationships && typeof data.relationships === "object" ? data.relationships : freshRelationships();
+      Object.keys(freshRelationships()).forEach((id) => { if (!state.relationships[id]) state.relationships[id] = { affection: 0, trust: 0, obsession: 0 }; });
       state.affection = Number(data.affection || 0);
       state.history = Array.isArray(data.history) ? data.history : [];
       state.seen = Array.isArray(data.seen) ? data.seen : [];
@@ -150,6 +177,24 @@
     });
     if (!entries.length) list.textContent = "아직 대화 기록이 없습니다.";
     openOverlay("대화 기록", list);
+  }
+  function showRelationships() {
+    const box = document.createElement("div");
+    const note = document.createElement("p"); note.className = "overlay-note";
+    note.textContent = "수치는 0~10 범위입니다. 호감이 높아도 신뢰가 낮거나 집착이 높으면 다른 결말이 나올 수 있습니다.";
+    box.appendChild(note);
+    Object.entries(window.STORY.characters || {}).forEach(([id, character]) => {
+      const r = state.relationships[id] || { affection: 0, trust: 0, obsession: 0 };
+      const section = document.createElement("section");
+      section.style.cssText = "padding:12px 0;border-bottom:1px solid var(--line)";
+      const title = document.createElement("strong"); title.textContent = character.name + " · " + character.role;
+      title.style.color = "var(--accent)";
+      const desc = document.createElement("p"); desc.className = "overlay-note"; desc.textContent = character.description;
+      const stats = document.createElement("p"); stats.style.cssText = "font-size:12px;line-height:1.9;margin:8px 0 0";
+      stats.textContent = "호감도 " + r.affection + "/10　신뢰도 " + r.trust + "/10　집착도 " + r.obsession + "/10";
+      section.append(title, desc, stats); box.appendChild(section);
+    });
+    openOverlay("관계 상태", box);
   }
   function showSettings() {
     const box = document.createElement("div");
@@ -176,6 +221,10 @@
     openOverlay("설정", box);
   }
 
+  const relationButton = document.createElement("button");
+  relationButton.className = "quiet-button"; relationButton.type = "button"; relationButton.textContent = "관계 상태";
+  relationButton.addEventListener("click", showRelationships);
+  document.querySelector(".top-actions").insertBefore(relationButton, document.querySelector(".top-actions").firstChild);
   els.next.addEventListener("click", advance);
   $("save-btn").addEventListener("click", saveGame);
   $("load-btn").addEventListener("click", loadGame);
