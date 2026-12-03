@@ -138,3 +138,46 @@ window.STORY = {
     }
   }
 };
+(() => {
+  const scenes = window.STORY.scenes;
+  const cast = {
+    haru: { name:"요코카와 하루", image:"assets/characters/Smile.png", fallback:"🌸",
+      morning:["하루는 네 걸음에 맞춰 걸으며 오늘 수업 이야기를 나눴다.","하루가 강의 노트를 보여 주며 웃었다. 작은 도움을 주고받는 일이 자연스러워졌다.","하루는 평소보다 솔직하게 고민을 털어놓았다. 네가 귀 기울이자 표정이 편안해졌다."],
+      evening:["하루와 역까지 걸었다. 헤어지기 전 그녀는 다음에도 함께 가자고 했다.","수업이 끝난 뒤 카페에 들렀다. 편안한 침묵마저 어색하지 않았다.","하루는 오늘 즐거웠다며 네가 자신을 어떻게 생각하는지 물었다."] },
+    mio: { name:"미나세 미오", image:"assets/characters/Shy.png", fallback:"🎀",
+      morning:["미오는 캠퍼스 입구에서 기다리고 있었다. 반가워하면서도 누구와 왔는지 은근히 확인했다.","미오는 오늘 일정을 함께 보자고 했다. 네 시간을 더 알고 싶어 했다.","미오는 네 옆자리에 앉아 다른 사람과 얼마나 친한지 떠보듯 물었다."],
+      evening:["학생회 일을 마치자 미오는 오늘 하루를 독점하고 싶었다고 말했다.","미오는 네가 좋아하는 메뉴를 기억해 냈다. 네 반응을 세심하게 살폈다.","미오는 다음 약속을 확인했다. 네가 애매하게 답하자 웃음이 잠깐 흔들렸다."] },
+    rin: { name:"쿠로카와 린", image:"assets/characters/Expressionless.png", fallback:"📚",
+      morning:["린은 강의 자료를 건네며 어제보다 편안한 목소리로 인사했다.","린은 사람이 적은 길을 골라 함께 걸으며 좋아하는 책 이야기를 나눴다.","린은 발표가 걱정된다고 털어놓았다. 함께 준비하자는 말에 작게 웃었다."],
+      evening:["린과 도서관을 나섰다. 그녀는 내일도 같은 시간에 올 거냐고 물었다.","린과 조용한 식당에서 저녁을 먹었다. 말이 많지 않아도 편안했다.","린은 누군가에게 기대는 게 아직 익숙하지 않다고 털어놓았다."] }
+  };
+  function effects(id, day) {
+    if (id === "mio") return { affection:1, trust:day >= 3 ? 1 : 0, obsession:1, training:day >= 3 ? 1 : 0 };
+    return { affection:1, trust:1, training:(id === "rin" && day === 4) || (id === "haru" && day === 4) ? 1 : 0 };
+  }
+  for (let day=2; day<=4; day++) {
+    const morning="morning_day"+day, after="after_class_day"+day, evening="evening_day"+day;
+    const date=day===2?"4월 · 수요일":day===3?"4월 · 목요일":"4월 · 금요일";
+    const next=day<4?"morning_day"+(day+1):"final_day";
+    scenes[morning]={chapter:"CAMPUS LIFE",location:"등굣길",date:date+" 08:20",character:null,speaker:"나레이션",
+      text:"아침 공기가 서늘하다. 오늘은 누구와 함께 학교에 갈까?",
+      choices:Object.entries(cast).map(([id,p])=>({label:p.name+"와 함께 등교하기",hint:"등굣길의 대화가 관계에 영향을 준다",effects:{[id]:effects(id,day)},next:morning+"_"+id}))};
+    Object.entries(cast).forEach(([id,p])=>{ scenes[morning+"_"+id]={chapter:"CAMPUS LIFE",location:"등굣길",date:date+" 08:25",character:{name:p.name,image:p.image,position:"right",fallback:p.fallback},speaker:p.name,text:p.morning[day-2],next:after}; });
+    scenes[after]={chapter:"CAMPUS LIFE",location:"강의동",date:date+" 16:10",character:null,speaker:"나레이션",
+      text:"강의와 과제를 마치자 해가 기울고 있었다. 누구와 함께 하교할지 정할 시간이다.",next:evening};
+    scenes[evening]={chapter:"CAMPUS LIFE",location:"하굣길",date:date+" 16:20",character:null,speaker:"나",
+      text:"수업이 끝났다. 오늘은 누구와 함께 집에 갈까?",
+      choices:Object.entries(cast).map(([id,p])=>({label:p.name+"와 함께 하교하기",hint:"하굣길의 대화가 관계에 영향을 준다",effects:{[id]:effects(id,day)},next:evening+"_"+id}))};
+    Object.entries(cast).forEach(([id,p])=>{ scenes[evening+"_"+id]={chapter:"CAMPUS LIFE",location:"하굣길",date:date+" 16:25",character:{name:p.name,image:p.image,position:"right",fallback:p.fallback},speaker:p.name,text:p.evening[day-2],next}; });
+  }
+  scenes.ending_haru={chapter:"ENDING · HARU",location:"축제의 강변",date:"7월 · 금요일 20:12",character:{name:"요코카와 하루",image:"assets/characters/Smile.png",position:"right",fallback:"🌸"},speaker:"요코카와 하루",text:"네가 내 곁에 있어 줘서 고마워. 같이 걸었던 아침과 집에 돌아가던 저녁들이 내겐 특별했어. 앞으로도 서로를 믿고 천천히 알아 가자.",ending:"하루 — 서로를 믿는 연인"};
+  scenes.ending_haru_friend={chapter:"ENDING · HARU",location:"강의동 앞",date:"7월 · 금요일 18:40",character:{name:"요코카와 하루",image:"assets/characters/Default.png",position:"right",fallback:"🌸"},speaker:"요코카와 하루",text:"너랑 보낸 시간은 즐거웠어. 지금은 친구로 지내는 게 좋을 것 같아. 다음 학기에도 같이 수업 듣자.",ending:"하루 — 좋은 친구로 남다"};
+  scenes.ending_haru_bad={chapter:"ENDING · HARU",location:"비 내리는 정문",date:"7월 · 금요일 19:10",character:{name:"요코카와 하루",image:"assets/characters/Sad.png",position:"right",fallback:"🌸"},speaker:"나레이션",text:"약속은 자주 어긋났고 진심을 나눌 기회도 놓쳤다. 마지막 인사에는 서운함이 남았다. 관계는 한쪽의 노력만으로 이어지지 않는다.",ending:"하루 — 엇갈린 마음"};
+  scenes.ending_mio={chapter:"ENDING · MIO",location:"축제 뒤편",date:"7월 · 금요일 20:18",character:{name:"미나세 미오",image:"assets/characters/Smile.png",position:"right",fallback:"🎀"},speaker:"미나세 미오",text:"나, 네가 좋아. 그렇지만 네 마음을 억지로 정하고 싶지는 않아. 서로 솔직하게 말하고 불안할 때는 숨기지 말자.",ending:"미오 — 불안을 넘어선 약속"};
+  scenes.ending_mio_friend={chapter:"ENDING · MIO",location:"학생회실",date:"7월 · 금요일 18:50",character:{name:"미나세 미오",image:"assets/characters/Default.png",position:"right",fallback:"🎀"},speaker:"미나세 미오",text:"너랑 있으면 즐거웠어. 지금은 선배와 후배로 지내는 게 더 편할 것 같아. 그래도 학생회 일은 언제든 도와주러 와.",ending:"미오 — 선후배 사이"};
+  scenes.ending_obsession={chapter:"ENDING · DARK",location:"축제 뒤편의 골목",date:"7월 · 금요일 21:02",character:{name:"미나세 미오",image:"assets/characters/Upset.png",position:"right",fallback:"🎀"},speaker:"나레이션",text:"미오의 불안은 서로의 경계를 존중하지 못하는 집착으로 바뀌었다. 애매한 약속과 쌓인 불신 속에서 둘은 상처를 남겼다.",ending:"미오 — 불신의 끝"};
+  scenes.ending_rin={chapter:"ENDING · RIN",location:"조용한 도서관 앞",date:"7월 · 금요일 20:05",character:{name:"쿠로카와 린",image:"assets/characters/Smile.png",position:"right",fallback:"📚"},speaker:"쿠로카와 린",text:"네가 올 거라고 생각했어. 이제는 혼자 괜찮은 척하지 않아도 될 것 같아. 서로의 시간을 존중하면서 같이 있고 싶어.",ending:"린 — 조용히 깊어지는 사랑"};
+  scenes.ending_rin_friend={chapter:"ENDING · RIN",location:"도서관 출구",date:"7월 · 금요일 18:55",character:{name:"쿠로카와 린",image:"assets/characters/Default.png",position:"right",fallback:"📚"},speaker:"쿠로카와 린",text:"너랑 책 이야기를 나눌 수 있어서 좋았어. 연애 감정인지는 아직 모르겠지만 친구로서 계속 만나고 싶어.",ending:"린 — 가장 편한 친구"};
+  scenes.ending_rin_bad={chapter:"ENDING · RIN",location:"텅 빈 열람실",date:"7월 · 금요일 19:30",character:{name:"쿠로카와 린",image:"assets/characters/Sad.png",position:"right",fallback:"📚"},speaker:"나레이션",text:"린은 마음을 열기까지 오래 걸렸지만, 네가 약속을 가볍게 여기는 동안 다시 조용히 거리를 두었다. 전하지 못한 말들이 정적 속에 남았다.",ending:"린 — 닿지 못한 진심"};
+  scenes.final_day.resolveEnding=true;
+})();
