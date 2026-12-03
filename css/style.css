@@ -135,11 +135,11 @@ body{background:#17151b}
 }
 
 
-/* Character artwork extends behind the header; the header stays above it. */
+/* Character sprites fill the stage without being oversized; header overlays them. */
 .character-layer{position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none}
-.character-sprite{position:absolute;top:-8%;bottom:auto!important;height:116%;max-height:none;width:auto;max-width:none;object-fit:contain;object-position:center bottom;align-self:auto;flex:none}
+.character-sprite{position:absolute;top:0;bottom:auto!important;height:100%;max-height:100%;width:auto;max-width:none;object-fit:contain;object-position:center bottom;align-self:auto;flex:none}
 .character-sprite.left{left:7%!important;right:auto!important}
 .character-sprite.center{left:50%!important;right:auto!important;transform:translateX(-50%)!important}
 .character-sprite.right{left:auto!important;right:7%!important}
 .topbar{position:absolute;z-index:8}
-@media(max-width:700px){.character-sprite{top:-8%;height:116%;max-height:none}.character-sprite.left{left:0!important}.character-sprite.right{right:0!important}}
+@media(max-width:700px){.character-sprite{top:0;height:100%;max-height:100%}.character-sprite.left{left:0!important}.character-sprite.right{right:0!important}}
