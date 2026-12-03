@@ -7,7 +7,7 @@
   const state = { node: window.STORY.start, affection: 0, relationships: freshRelationships(), history: [], seen: [], textSize: "normal", reduceMotion: false };
   const els = {
     sceneArt: $("scene-art"), character: $("character-layer"), chapter: $("chapter-label"),
-    scene: $("scene-label"), date: $("date-pill"), affection: $("affection-value"),
+    scene: $("scene-label"), date: $("date-pill"), affection: $("affection-value"), gauges: $("relationship-gauges"),
     speaker: $("speaker-name"), text: $("dialogue-text"), progress: $("progress-label"),
     next: $("next-btn"), choices: $("choice-layer"), overlay: $("overlay"),
     overlayTitle: $("overlay-title"), overlayContent: $("overlay-content"),
@@ -24,6 +24,7 @@
     els.date.textContent = scene.date || "";
     state.affection = Object.values(state.relationships).reduce((sum, r) => sum + r.affection, 0);
     els.affection.textContent = state.affection;
+    renderRelationshipGauges();
     els.speaker.textContent = scene.speaker || "";
     els.text.textContent = scene.text || "";
     els.progress.textContent = scene.ending ? "DEMO COMPLETE" : "DAY 01 · STORY";
@@ -72,6 +73,49 @@
     autoSave();
   }
 
+  function renderRelationshipGauges() {
+    if (!els.gauges) return;
+    els.gauges.replaceChildren();
+    const metrics = [
+      ["affection", "호", "호감도"],
+      ["trust", "신", "신뢰도"],
+      ["obsession", "집", "집착도"],
+      ["training", "조", "조교도"]
+    ];
+    Object.entries(window.STORY.characters || {}).forEach(([id, character]) => {
+      const values = state.relationships[id] || { affection: 0, trust: 0, obsession: 0, training: 0 };
+      const card = document.createElement("section");
+      card.className = "relationship-mini-card";
+      const name = document.createElement("div");
+      name.className = "relationship-mini-name";
+      name.textContent = character.name;
+      card.appendChild(name);
+      const grid = document.createElement("div");
+      grid.className = "relationship-mini-grid";
+      metrics.forEach(([key, short, label]) => {
+        const item = document.createElement("div");
+        item.className = "relationship-mini-stat stat-" + key;
+        item.title = label + " " + values[key] + "/10";
+        const tag = document.createElement("span");
+        tag.className = "relationship-mini-tag";
+        tag.textContent = short;
+        const track = document.createElement("span");
+        track.className = "relationship-mini-track";
+        const fill = document.createElement("span");
+        fill.className = "relationship-mini-fill";
+        fill.style.width = (Math.max(0, Math.min(10, Number(values[key]) || 0)) * 10) + "%";
+        track.appendChild(fill);
+        const number = document.createElement("span");
+        number.className = "relationship-mini-number";
+        number.textContent = values[key] + "";
+        item.append(tag, track, number);
+        grid.appendChild(item);
+      });
+      card.append(name, grid);
+      els.gauges.appendChild(card);
+    });
+  }
+
   function renderChoices(choices) {
     els.choices.hidden = false;
     const heading = document.createElement("div");
@@ -106,7 +150,8 @@
       if (!state.relationships[id]) return;
       Object.entries(changes).forEach(([key, delta]) => {
         if (!(key in state.relationships[id])) return;
-        state.relationships[id][key] = Math.max(0, Math.min(10, state.relationships[id][key] + Number(delta || 0)));
+        const scaledDelta = Number(delta || 0) === 0 ? 0 : Math.sign(Number(delta)) * Math.max(1, Math.round(Math.abs(Number(delta)) * 2.5));
+        state.relationships[id][key] = Math.max(0, Math.min(10, state.relationships[id][key] + scaledDelta));
       });
     });
   }
