@@ -99,7 +99,23 @@
     if (r.mio && r.mio.obsession >= 4 && r.mio.trust <= 1) return "ending_obsession";
     const scores = Object.entries(r).map(([id, v]) => [id, v.affection + v.trust]).sort((a, b) => b[1] - a[1]);
     if (!scores.length || scores[0][1] < 3) return "ending_lonely";
-    return ({ haru: "ending_haru", mio: "ending_mio", rin: "ending_rin" })[scores[0][0]] || "ending_lonely";
+    const [id] = scores[0];
+    const v = r[id];
+    if (id === "haru") {
+      if (v.affection >= 5 && v.trust >= 4) return "ending_haru";
+      if (v.affection >= 2) return "ending_haru_friend";
+      return "ending_haru_bad";
+    }
+    if (id === "mio") {
+      if (v.affection >= 5 && v.trust >= 3 && v.obsession < 4) return "ending_mio";
+      return "ending_mio_friend";
+    }
+    if (id === "rin") {
+      if (v.affection >= 5 && v.trust >= 4) return "ending_rin";
+      if (v.affection >= 2) return "ending_rin_friend";
+      return "ending_rin_bad";
+    }
+    return "ending_lonely";
   }
   function advance() {
     const scene = currentScene();
