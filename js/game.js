@@ -1,6 +1,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const STORAGE_KEY = "after-hours-save-v1";
+  const AUTOSAVE_KEY = "after-hours-autosave-v1";
+  const SLOT_PREFIX = "after-hours-slot-v1-";
   const freshRelationships = () => Object.fromEntries(Object.keys(window.STORY.characters || {}).map((id) => [id, { affection: 0, trust: 0, obsession: 0, training: 0 }]));
   const state = { node: window.STORY.start, affection: 0, relationships: freshRelationships(), history: [], seen: [], textSize: "normal" };
   const els = {
@@ -54,6 +56,7 @@
       els.next.hidden = false;
     }
     if (!state.seen.includes(state.node)) state.seen.push(state.node);
+    autoSave();
   }
 
   function renderChoices(choices) {
@@ -154,34 +157,85 @@
     b.className = "overlay-action"; b.type = "button"; b.textContent = label;
     b.addEventListener("click", action); return b;
   }
-  function saveGame() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, savedAt: new Date().toISOString() }));
-      setStatus("현재 진행 상황을 이 기기에 저장했습니다.");
-    } catch (e) { setStatus("저장할 수 없습니다. 브라우저 저장 공간 설정을 확인해 주세요."); }
+  function snapshot() { return { ...state, relationships: JSON.parse(JSON.stringify(state.relationships)), history: state.history.slice(), seen: state.seen.slice(), savedAt: new Date().toISOString() }; }
+  function autoSave() {
+    try { localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(snapshot())); } catch (e) { /* best effort */ }
   }
-  function loadGame() {
+  function saveGame() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot())); setStatus("빠른 저장을 완료했습니다."); }
+    catch (e) { setStatus("저장할 수 없습니다. 브라우저 저장 공간 설정을 확인해 주세요."); }
+  }
+  function hasSave(key) { try { return Boolean(localStorage.getItem(key)); } catch (e) { return false; } }
+  function restoreFromKey(key) {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) { setStatus("저장 데이터가 없습니다."); return; }
+      const raw = localStorage.getItem(key);
+      if (!raw) { setStatus("해당 저장 데이터가 없습니다."); return false; }
       const data = JSON.parse(raw);
-      if (!window.STORY.scenes[data.node]) throw new Error("invalid node");
+      if (!data || !window.STORY.scenes[data.node]) throw new Error("invalid node");
       state.node = data.node;
-      state.relationships = data.relationships && typeof data.relationships === "object" ? data.relationships : freshRelationships();
-      Object.keys(freshRelationships()).forEach((id) => { if (!state.relationships[id]) state.relationships[id] = { affection: 0, trust: 0, obsession: 0 }; });
+      const defaults = freshRelationships();
+      state.relationships = defaults;
+      Object.keys(defaults).forEach((id) => {
+        const old = data.relationships && data.relationships[id];
+        if (old) Object.keys(defaults[id]).forEach((k) => { defaults[id][k] = Math.max(0, Math.min(10, Number(old[k]) || 0)); });
+      });
       state.affection = Number(data.affection || 0);
       state.history = Array.isArray(data.history) ? data.history : [];
       state.seen = Array.isArray(data.seen) ? data.seen : [];
-      render(); closeOverlay(); setStatus("저장 데이터를 불러왔습니다.");
-    } catch (e) { setStatus("저장 데이터를 읽지 못했습니다."); }
+      state.textSize = data.textSize === "large" ? "large" : "normal";
+      document.body.classList.toggle("large-text", state.textSize === "large");
+      render(); closeOverlay(); setStatus("저장 데이터를 불러왔습니다."); return true;
+    } catch (e) { setStatus("저장 데이터를 읽지 못했습니다."); return false; }
   }
-  function showSaveMenu() {
+  function saveSlot(slot) {
+    try { localStorage.setItem(SLOT_PREFIX + slot, JSON.stringify(snapshot())); setStatus("저장 슬롯 " + slot + "에 저장했습니다."); showSaveSlots("save"); }
+    catch (e) { setStatus("저장 공간이 부족하거나 브라우저에서 저장을 차단했습니다."); }
+  }
+  function showSaveSlots(mode) {
     const box = document.createElement("div");
-    const p = document.createElement("p"); p.className = "overlay-note";
-    p.textContent = "세이브 데이터는 현재 브라우저의 로컬 저장 공간에 보관됩니다. 다른 기기와 자동으로 공유되지 않습니다.";
-    box.append(p, button("현재 진행 상황 저장", () => { saveGame(); closeOverlay(); }), button("저장 데이터 불러오기", loadGame));
-    openOverlay("저장 / 불러오기", box);
+    const note = document.createElement("p"); note.className = "overlay-note";
+    note.textContent = mode === "save" ? "슬롯을 선택하면 현재 진행 상황을 저장합니다. 기존 저장 데이터는 덮어씁니다." : "선택한 슬롯의 진행 상황을 불러옵니다.";
+    box.appendChild(note);
+    for (let slot = 1; slot <= 3; slot++) {
+      const key = SLOT_PREFIX + slot;
+      let data = null; try { data = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) {}
+      const card = document.createElement("section"); card.className = "slot-card";
+      const title = document.createElement("div"); title.className = "slot-title"; title.textContent = "저장 슬롯 " + slot;
+      const meta = document.createElement("p"); meta.className = "slot-meta";
+      meta.textContent = data ? ((window.STORY.scenes[data.node]?.location || data.node) + " · " + (data.savedAt ? new Date(data.savedAt).toLocaleString("ko-KR") : "저장 시간 정보 없음")) : "비어 있음";
+      const actions = document.createElement("div"); actions.className = "slot-actions";
+      if (mode === "save") actions.appendChild(button("여기에 저장", () => saveSlot(slot)));
+      else {
+        const load = button("불러오기", () => restoreFromKey(key)); if (!data) load.disabled = true;
+        const del = button("삭제", () => { localStorage.removeItem(key); showSaveSlots(mode); }); del.classList.add("danger-action"); if (!data) del.disabled = true;
+        actions.append(load, del);
+      }
+      card.append(title, meta, actions); box.appendChild(card);
+    }
+    openOverlay(mode === "save" ? "저장 슬롯" : "불러오기", box);
   }
+  function showMainMenu() {
+    const box = document.createElement("div");
+    const intro = document.createElement("p"); intro.className = "menu-intro";
+    intro.textContent = "AFTER HOURS · 현대 대학생활 로맨스 비주얼 노벨. 진행 상황은 이 브라우저에 저장됩니다.";
+    const grid = document.createElement("div"); grid.className = "main-menu-grid";
+    const action = (label, fn) => { const b = button(label, fn); grid.appendChild(b); };
+    action("이어서 하기", () => {
+      if (!restoreFromKey(AUTOSAVE_KEY) && hasSave(STORAGE_KEY)) restoreFromKey(STORAGE_KEY);
+      else if (!hasSave(AUTOSAVE_KEY) && !hasSave(STORAGE_KEY)) setStatus("불러올 진행 상황이 없습니다.");
+    });
+    action("새 게임", () => {
+      if (!confirm("처음부터 새 게임을 시작할까요? 기존 저장 슬롯은 유지됩니다.")) return;
+      state.node = window.STORY.start; state.affection = 0; state.relationships = freshRelationships(); state.history = []; state.seen = [];
+      render(); closeOverlay(); setStatus("새 게임을 시작했습니다.");
+    });
+    action("게임 저장", () => showSaveSlots("save"));
+    action("저장 불러오기", () => showSaveSlots("load"));
+    action("대화 기록", showLog); action("관계 상태", showRelationships);
+    action("설정", showSettings); action("메뉴 닫기", closeOverlay);
+    box.append(intro, grid); openOverlay("메인 메뉴", box);
+  }
+  function loadGame() { if (hasSave(STORAGE_KEY)) restoreFromKey(STORAGE_KEY); else setStatus("빠른 저장 데이터가 없습니다."); }
   function showLog() {
     const list = document.createElement("ol"); list.className = "log-list";
     const entries = [...state.history, { speaker: els.speaker.textContent, text: els.text.textContent }];
@@ -242,6 +296,7 @@
   relationButton.addEventListener("click", showRelationships);
   document.querySelector(".top-actions").insertBefore(relationButton, document.querySelector(".top-actions").firstChild);
   els.next.addEventListener("click", advance);
+  $("menu-btn").addEventListener("click", showMainMenu);
   $("save-btn").addEventListener("click", saveGame);
   $("load-btn").addEventListener("click", loadGame);
   $("log-btn").addEventListener("click", showLog);
@@ -255,4 +310,5 @@
     }
   });
   render();
+  showMainMenu();
 })();
