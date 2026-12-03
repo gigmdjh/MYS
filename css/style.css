@@ -123,3 +123,13 @@ body{background:#17151b}
 @media(max-width:700px){
   .character-sprite{height:108%;max-height:none}
 }
+
+
+/* Let character sprites extend behind the transparent header area */
+.character-layer{inset:0;z-index:2;overflow:hidden}
+.character-sprite{height:100%;align-self:stretch;object-fit:contain;object-position:center bottom}
+.topbar{z-index:8}
+@media(max-width:700px){
+  .character-layer{inset:0}
+  .character-sprite{height:100%;align-self:stretch}
+}
