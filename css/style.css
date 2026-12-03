@@ -173,3 +173,22 @@ body{background:#17151b}
   .relationship-mini-tag,.relationship-mini-number{font-size:8px}
   .relationship-mini-track{height:3px}
 }
+
+
+/* Relationship gauges: no opaque cards, full labels, compact bars. */
+.relationship-gauges{width:clamp(132px,17vw,190px);gap:3px}
+.relationship-mini-card{padding:3px 5px;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none}
+.relationship-mini-name{font-size:10px;margin-bottom:3px}
+.relationship-mini-grid{grid-template-columns:1fr;gap:2px}
+.relationship-mini-stat{grid-template-columns:43px minmax(0,1fr) 22px;gap:4px}
+.relationship-mini-tag{font-size:9px;text-align:left;white-space:nowrap}
+.relationship-mini-track{height:3px}
+.relationship-mini-number{font-size:9px}
+@media(max-width:700px){
+ .relationship-gauges{left:8px;top:104px;width:clamp(132px,39vw,160px);gap:2px}
+ .relationship-mini-card{padding:2px 3px}
+ .relationship-mini-name{font-size:9px;margin-bottom:2px}
+ .relationship-mini-stat{grid-template-columns:38px minmax(0,1fr) 19px;gap:3px}
+ .relationship-mini-tag,.relationship-mini-number{font-size:8px}
+ .relationship-mini-track{height:3px}
+}
