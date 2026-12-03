@@ -77,12 +77,20 @@
     if (!els.gauges) return;
     els.gauges.replaceChildren();
     const metrics = [
-      ["affection", "호", "호감도"],
-      ["trust", "신", "신뢰도"],
-      ["obsession", "집", "집착도"],
-      ["training", "조", "조교도"]
+      ["affection", "호감도"],
+      ["trust", "신뢰도"],
+      ["obsession", "집착도"],
+      ["training", "조교도"]
     ];
+    const scene = currentScene();
+    const cast = scene && scene.character
+      ? (Array.isArray(scene.character) ? scene.character : [scene.character])
+      : [];
+    const presentIds = new Set(cast.map((person) => {
+      return Object.entries(window.STORY.characters || {}).find(([, character]) => character.name === person.name)?.[0];
+    }).filter(Boolean));
     Object.entries(window.STORY.characters || {}).forEach(([id, character]) => {
+      if (!presentIds.has(id)) return;
       const values = state.relationships[id] || { affection: 0, trust: 0, obsession: 0, training: 0 };
       const card = document.createElement("section");
       card.className = "relationship-mini-card";
@@ -92,13 +100,13 @@
       card.appendChild(name);
       const grid = document.createElement("div");
       grid.className = "relationship-mini-grid";
-      metrics.forEach(([key, short, label]) => {
+      metrics.forEach(([key, label]) => {
         const item = document.createElement("div");
         item.className = "relationship-mini-stat stat-" + key;
         item.title = label + " " + values[key] + "/100";
         const tag = document.createElement("span");
         tag.className = "relationship-mini-tag";
-        tag.textContent = short;
+        tag.textContent = label;
         const track = document.createElement("span");
         track.className = "relationship-mini-track";
         const fill = document.createElement("span");
