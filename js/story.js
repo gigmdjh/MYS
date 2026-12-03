@@ -1,13 +1,25 @@
 /* 대학 생활 로맨스 시뮬레이션: 장면과 선택지 효과를 이 파일에서 편집합니다. */
 window.STORY = {
   title: "Campus After Hours",
-  start: "arrival",
+  start: "prologue_01",
   characters: {
     haru: { name: "요코카와 하루", role: "같은 학과 동기", description: "차분하고 다정하지만 속마음을 쉽게 드러내지 않는다." },
     mio: { name: "미나세 미오", role: "학생회 선배", description: "사교적이고 능숙하다. 관계가 불확실해지면 질투가 강해진다." },
     rin: { name: "쿠로카와 린", role: "도서관에서 만난 동기", description: "말수가 적고 독립적이다. 신뢰가 쌓이면 깊이 의지한다." }
   },
   scenes: {
+    prologue_01: {
+      chapter: "PROLOGUE", location: "자취방", date: "4월 · 일요일 23:48",
+      background: "", character: null, speaker: "나레이션",
+      text: "밤은 깊었지만 잠은 오지 않았다. 책상 위에는 내일 필요한 서류와 새 학생증, 아직 한 번도 펼쳐 보지 않은 강의 안내서가 놓여 있었다.\n\n고등학교를 졸업하고 나면 모든 것이 조금은 선명해질 줄 알았다. 하지만 막상 새로운 생활을 앞두자, 무엇을 하고 싶은지보다 무엇을 놓치게 될지가 먼저 떠올랐다.\n\n휴대전화 화면에는 내일의 일정이 떠 있었다. 처음 가는 캠퍼스, 처음 만날 사람들. 앞으로의 몇 년이 어떤 모습일지는 알 수 없었다. 그래도 내일 아침이 오면, 일단 문을 열고 나가야 했다.",
+      next: "prologue_02"
+    },
+    prologue_02: {
+      chapter: "PROLOGUE", location: "대학으로 향하는 길", date: "4월 · 월요일 08:42",
+      background: "", character: null, speaker: "나레이션",
+      text: "아침 공기는 생각보다 차가웠다. 역에서 내린 학생들은 각자의 목적지를 향해 걸어갔고, 나는 사람들의 흐름을 따라 낯선 길로 들어섰다.\n\n대학 생활은 수업과 과제만으로 채워지지는 않을 것이다. 우연히 나눈 대화, 별 뜻 없이 건넨 친절, 답장을 망설이게 하는 짧은 메시지. 그런 사소한 순간들이 누군가와 가까워지게 만들고, 때로는 서로를 오해하게 만들지도 모른다.\n\n누구에게 마음을 열지, 누구의 기대에 응할지, 그리고 어디까지 다가갈지는 결국 내가 정하게 될 것이다. 아직은 아무것도 시작되지 않았다. 그래서 무엇이든 달라질 수 있었다.",
+      next: "arrival"
+    },
     arrival: {
       chapter: "PROLOGUE", location: "대학 정문", date: "4월 · 월요일 09:10",
       background: "", character: null, speaker: "나레이션",
