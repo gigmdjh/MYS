@@ -90,7 +90,7 @@ window.STORY = {
       chapter: "CHAPTER 02", location: "메시지 화면", date: "5월 · 토요일 21:38",
       character: null, speaker: "나", text: "어떤 태도를 선택할까?",
       choices: [
-        { label: "관심 있는 사람에게 솔직하게 답하고 약속을 지킨다", hint: "선택한 관계의 신뢰가 오른다", effects: { haru: { trust: 1 }, mio: { trust: 1 }, rin: { trust: 1 } }, next: "final_day" },
+        { label: "관심 있는 사람에게 솔직하게 답하고 서로의 취향과 경계를 이야기한다", hint: "선택한 관계의 신뢰가 오른다", effects: { haru: { trust: 1, training: 1 }, mio: { trust: 1, training: 1 }, rin: { trust: 1, training: 1 } }, next: "final_day" },
         { label: "모두에게 다정하게 답하고 약속은 미룬다", hint: "호감은 남지만 신뢰가 흔들릴 수 있다", effects: { haru: { affection: 1, trust: -1 }, mio: { affection: 1, trust: -1, obsession: 2 }, rin: { affection: 1, trust: -1 } }, next: "final_day" },
         { label: "부담스러운 연락은 솔직하게 선을 긋는다", hint: "일부 호감은 줄어도 관계의 경계가 분명해진다", effects: { haru: { trust: 1 }, mio: { affection: -1, trust: 1, obsession: -1 }, rin: { trust: 1 } }, next: "final_day" }
       ]
