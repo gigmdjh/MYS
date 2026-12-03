@@ -37,7 +37,17 @@
       cast.forEach((person) => {
         const img = document.createElement("img");
         img.className = "character-sprite " + (person.position || "center");
-        img.src = person.image || "assets/characters/요코카와 하루/Expressionless.png";
+        const characterFolders = {
+          "요코카와 하루": "요코카와 하루",
+          "미나세 미오": "미나세 미오",
+          "쿠로카와 린": "쿠로카와 린"
+        };
+        const folder = characterFolders[person.name];
+        const requestedImage = person.image || "";
+        // 각 캐릭터는 자기 폴더의 이미지로만 표시한다. 다른 캐릭터의 이미지로 대체하지 않는다.
+        img.src = folder && requestedImage
+          ? requestedImage.replace("assets/characters/요코카와 하루/", "assets/characters/" + folder + "/")
+          : requestedImage;
         img.alt = person.name || "캐릭터";
         img.onerror = () => {
           img.remove();
