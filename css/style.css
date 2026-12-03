@@ -99,3 +99,27 @@ body{background:#17151b}
  .choice-layer{right:10px;bottom:190px;width:min(300px,78vw);max-height:42%}
  .choice-button{padding:10px 11px;font-size:11px}
 }
+
+
+/* Character sprites: crop transparent edge space and clarify visual stacking */
+.scene-art{z-index:0}
+.scene-shade{z-index:1}
+.character-layer{z-index:2}
+.character-sprite{
+  height:108%;
+  max-height:none;
+  align-self:flex-end;
+  object-fit:contain;
+  object-position:center bottom;
+  margin-bottom:0;
+}
+.character-sprite.left{z-index:2}
+.character-sprite.center{z-index:3}
+.character-sprite.right{z-index:2}
+.scene-caption,.hud{z-index:4}
+.dialogue-panel{z-index:5}
+.choice-layer{z-index:6}
+.overlay{z-index:10}
+@media(max-width:700px){
+  .character-sprite{height:108%;max-height:none}
+}
