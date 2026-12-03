@@ -95,7 +95,7 @@
       metrics.forEach(([key, short, label]) => {
         const item = document.createElement("div");
         item.className = "relationship-mini-stat stat-" + key;
-        item.title = label + " " + values[key] + "/10";
+        item.title = label + " " + values[key] + "/100";
         const tag = document.createElement("span");
         tag.className = "relationship-mini-tag";
         tag.textContent = short;
@@ -103,7 +103,7 @@
         track.className = "relationship-mini-track";
         const fill = document.createElement("span");
         fill.className = "relationship-mini-fill";
-        fill.style.width = (Math.max(0, Math.min(10, Number(values[key]) || 0)) * 10) + "%";
+        fill.style.width = (Math.max(0, Math.min(100, Number(values[key]) || 0))) + "%";
         track.appendChild(fill);
         const number = document.createElement("span");
         number.className = "relationship-mini-number";
@@ -151,7 +151,7 @@
       Object.entries(changes).forEach(([key, delta]) => {
         if (!(key in state.relationships[id])) return;
         const scaledDelta = Number(delta || 0) === 0 ? 0 : Math.sign(Number(delta)) * Math.max(1, Math.round(Math.abs(Number(delta)) * 2.5));
-        state.relationships[id][key] = Math.max(0, Math.min(10, state.relationships[id][key] + scaledDelta));
+        state.relationships[id][key] = Math.max(0, Math.min(100, state.relationships[id][key] + scaledDelta));
       });
     });
   }
@@ -235,7 +235,7 @@
       state.relationships = defaults;
       Object.keys(defaults).forEach((id) => {
         const old = data.relationships && data.relationships[id];
-        if (old) Object.keys(defaults[id]).forEach((k) => { defaults[id][k] = Math.max(0, Math.min(10, Number(old[k]) || 0)); });
+        if (old) Object.keys(defaults[id]).forEach((k) => { defaults[id][k] = Math.max(0, Math.min(100, Number(old[k]) || 0)); });
       });
       state.affection = Number(data.affection || 0);
       state.history = Array.isArray(data.history) ? data.history : [];
@@ -308,7 +308,7 @@
   function showRelationships() {
     const box = document.createElement("div");
     const note = document.createElement("p"); note.className = "overlay-note";
-    note.textContent = "수치는 0~10 범위입니다. 호감이 높아도 신뢰가 낮거나 집착이 높으면 다른 결말이 나올 수 있습니다.";
+    note.textContent = "수치는 0~100 범위입니다. 호감이 높아도 신뢰가 낮거나 집착이 높으면 다른 결말이 나올 수 있습니다.";
     box.appendChild(note);
     Object.entries(window.STORY.characters || {}).forEach(([id, character]) => {
       const r = state.relationships[id] || { affection: 0, trust: 0, obsession: 0 };
@@ -318,7 +318,7 @@
       title.style.color = "var(--accent)";
       const desc = document.createElement("p"); desc.className = "overlay-note"; desc.textContent = character.description;
       const stats = document.createElement("p"); stats.style.cssText = "font-size:12px;line-height:1.9;margin:8px 0 0";
-      stats.textContent = "호감도 " + r.affection + "/10　신뢰도 " + r.trust + "/10　조교도 " + r.training + "/10　집착도 " + r.obsession + "/10";
+      stats.textContent = "호감도 " + r.affection + "/100　신뢰도 " + r.trust + "/100　조교도 " + r.training + "/100　집착도 " + r.obsession + "/100";
       section.append(title, desc, stats); box.appendChild(section);
     });
     openOverlay("관계 상태", box);
