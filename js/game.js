@@ -1,7 +1,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const STORAGE_KEY = "after-hours-save-v1";
-  const freshRelationships = () => Object.fromEntries(Object.keys(window.STORY.characters || {}).map((id) => [id, { affection: 0, trust: 0, obsession: 0 }]));
+  const freshRelationships = () => Object.fromEntries(Object.keys(window.STORY.characters || {}).map((id) => [id, { affection: 0, trust: 0, obsession: 0, training: 0 }]));
   const state = { node: window.STORY.start, affection: 0, relationships: freshRelationships(), history: [], seen: [], textSize: "normal" };
   const els = {
     sceneArt: $("scene-art"), character: $("character-layer"), chapter: $("chapter-label"),
@@ -191,7 +191,7 @@
       title.style.color = "var(--accent)";
       const desc = document.createElement("p"); desc.className = "overlay-note"; desc.textContent = character.description;
       const stats = document.createElement("p"); stats.style.cssText = "font-size:12px;line-height:1.9;margin:8px 0 0";
-      stats.textContent = "호감도 " + r.affection + "/10　신뢰도 " + r.trust + "/10　집착도 " + r.obsession + "/10";
+      stats.textContent = "호감도 " + r.affection + "/10　신뢰도 " + r.trust + "/10　조교도 " + r.training + "/10　집착도 " + r.obsession + "/10";
       section.append(title, desc, stats); box.appendChild(section);
     });
     openOverlay("관계 상태", box);
