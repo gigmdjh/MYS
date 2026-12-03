@@ -37,7 +37,7 @@
       cast.forEach((person) => {
         const img = document.createElement("img");
         img.className = "character-sprite " + (person.position || "center");
-        img.src = person.image || "";
+        img.src = person.image || "assets/characters/Expressionless.png";
         img.alt = person.name || "캐릭터";
         img.onerror = () => {
           img.remove();
