@@ -4,7 +4,7 @@
   const AUTOSAVE_KEY = "after-hours-autosave-v1";
   const SLOT_PREFIX = "after-hours-slot-v1-";
   const freshRelationships = () => Object.fromEntries(Object.keys(window.STORY.characters || {}).map((id) => [id, { affection: 0, trust: 0, obsession: 0, training: 0 }]));
-  const state = { node: window.STORY.start, affection: 0, relationships: freshRelationships(), history: [], seen: [], textSize: "normal" };
+  const state = { node: window.STORY.start, affection: 0, relationships: freshRelationships(), history: [], seen: [], textSize: "normal", reduceMotion: false };
   const els = {
     sceneArt: $("scene-art"), character: $("character-layer"), chapter: $("chapter-label"),
     scene: $("scene-label"), date: $("date-pill"), affection: $("affection-value"),
@@ -33,18 +33,21 @@
     els.sceneArt.classList.toggle("has-image", Boolean(scene.background));
     els.character.replaceChildren();
     if (scene.character) {
-      const img = document.createElement("img");
-      img.className = "character-sprite " + (scene.character.position || "right");
-      img.src = scene.character.image || "";
-      img.alt = scene.character.name || "캐릭터";
-      img.onerror = () => {
-        img.remove();
-        const fallback = document.createElement("div");
-        fallback.className = "character-fallback";
-        fallback.textContent = scene.character.fallback || "♙";
-        els.character.appendChild(fallback);
-      };
-      els.character.appendChild(img);
+      const cast = Array.isArray(scene.character) ? scene.character : [scene.character];
+      cast.forEach((person) => {
+        const img = document.createElement("img");
+        img.className = "character-sprite " + (person.position || "center");
+        img.src = person.image || "";
+        img.alt = person.name || "캐릭터";
+        img.onerror = () => {
+          img.remove();
+          const fallback = document.createElement("div");
+          fallback.className = "character-fallback";
+          fallback.textContent = person.fallback || "♙";
+          els.character.appendChild(fallback);
+        };
+        els.character.appendChild(img);
+      });
     }
     els.choices.hidden = true;
     els.choices.replaceChildren();
@@ -183,7 +186,9 @@
       state.history = Array.isArray(data.history) ? data.history : [];
       state.seen = Array.isArray(data.seen) ? data.seen : [];
       state.textSize = data.textSize === "large" ? "large" : "normal";
+      state.reduceMotion = Boolean(data.reduceMotion);
       document.body.classList.toggle("large-text", state.textSize === "large");
+      document.body.classList.toggle("reduce-motion", state.reduceMotion);
       render(); closeOverlay(); setStatus("저장 데이터를 불러왔습니다."); return true;
     } catch (e) { setStatus("저장 데이터를 읽지 못했습니다."); return false; }
   }
@@ -216,8 +221,6 @@
   }
   function showMainMenu() {
     const box = document.createElement("div");
-    const intro = document.createElement("p"); intro.className = "menu-intro";
-    intro.textContent = "AFTER HOURS · 현대 대학생활 로맨스 비주얼 노벨. 진행 상황은 이 브라우저에 저장됩니다.";
     const grid = document.createElement("div"); grid.className = "main-menu-grid";
     const action = (label, fn) => { const b = button(label, fn); grid.appendChild(b); };
     action("이어서 하기", () => {
@@ -231,9 +234,8 @@
     });
     action("게임 저장", () => showSaveSlots("save"));
     action("저장 불러오기", () => showSaveSlots("load"));
-    action("대화 기록", showLog); action("관계 상태", showRelationships);
-    action("설정", showSettings); action("메뉴 닫기", closeOverlay);
-    box.append(intro, grid); openOverlay("메인 메뉴", box);
+    action("설정", showSettings); action("계속하기", closeOverlay);
+    box.append(grid); openOverlay("AFTER HOURS", box);
   }
   function loadGame() { if (hasSave(STORAGE_KEY)) restoreFromKey(STORAGE_KEY); else setStatus("빠른 저장 데이터가 없습니다."); }
   function showLog() {
@@ -277,13 +279,14 @@
     select.value = state.textSize;
     select.addEventListener("change", () => {
       state.textSize = select.value;
-      document.body.classList.toggle("large-text", state.textSize === "large");
+      document.body.classList.toggle("large-text", state.textSize === "large"); autoSave();
     });
     textRow.appendChild(select);
     const motionRow = document.createElement("label"); motionRow.className = "setting-row";
     motionRow.textContent = "움직임 줄이기";
     const check = document.createElement("input"); check.type = "checkbox";
-    check.addEventListener("change", () => document.body.classList.toggle("reduce-motion", check.checked));
+    check.checked = state.reduceMotion;
+    check.addEventListener("change", () => { state.reduceMotion = check.checked; document.body.classList.toggle("reduce-motion", state.reduceMotion); autoSave(); });
     motionRow.appendChild(check);
     const note = document.createElement("p"); note.className = "overlay-note";
     note.textContent = "이미지 교체는 assets 폴더에 파일을 넣고 js/story.js의 경로를 수정하면 됩니다.";
