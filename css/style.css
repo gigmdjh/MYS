@@ -143,3 +143,33 @@ body{background:#17151b}
 .character-sprite.right{left:auto!important;right:7%!important}
 .topbar{position:absolute;z-index:8}
 @media(max-width:700px){.character-sprite{top:0;height:100%;max-height:100%}.character-sprite.left{left:0!important}.character-sprite.right{right:0!important}}
+
+
+/* Compact relationship gauges for every character */
+.relationship-gauges{
+  position:absolute;z-index:4;left:18px;top:126px;width:clamp(148px,19vw,220px);
+  display:flex;flex-direction:column;gap:5px;pointer-events:none;
+}
+.relationship-mini-card{
+  padding:6px 8px 7px;border:1px solid #ffffff20;border-radius:5px;
+  background:rgba(18,14,22,.68);backdrop-filter:blur(7px);
+}
+.relationship-mini-name{font-size:10px;font-weight:700;color:#f7eaf0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px}
+.relationship-mini-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 7px}
+.relationship-mini-stat{display:grid;grid-template-columns:12px minmax(0,1fr) 13px;align-items:center;gap:3px;min-width:0}
+.relationship-mini-tag{font-size:9px;color:#cfc2ce;text-align:center}
+.relationship-mini-track{height:4px;border-radius:99px;background:#ffffff20;overflow:hidden;display:block}
+.relationship-mini-fill{display:block;height:100%;border-radius:99px;background:#e8a6bf;transition:width .2s ease}
+.stat-trust .relationship-mini-fill{background:#a9c7ee}
+.stat-obsession .relationship-mini-fill{background:#d18cbd}
+.stat-training .relationship-mini-fill{background:#d9b67b}
+.relationship-mini-number{font-size:9px;color:#eee5ec;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:700px){
+  .relationship-gauges{left:8px;top:104px;width:clamp(142px,43vw,170px);gap:4px}
+  .relationship-mini-card{padding:5px 6px}
+  .relationship-mini-name{font-size:9px;margin-bottom:3px}
+  .relationship-mini-grid{gap:3px 5px}
+  .relationship-mini-stat{grid-template-columns:10px minmax(0,1fr) 11px;gap:2px}
+  .relationship-mini-tag,.relationship-mini-number{font-size:8px}
+  .relationship-mini-track{height:3px}
+}
