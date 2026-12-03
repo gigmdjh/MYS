@@ -141,10 +141,10 @@ window.STORY = {
 (() => {
   const scenes = window.STORY.scenes;
   const cast = {
-    haru: { name:"요코카와 하루", image:"assets/characters/Smile.png", fallback:"🌸",
+    haru: { name:"요코카와 하루", image:"assets/characters/Expressionless.png", fallback:"🌸",
       morning:["하루는 네 걸음에 맞춰 걸으며 오늘 수업 이야기를 나눴다.","하루가 강의 노트를 보여 주며 웃었다. 작은 도움을 주고받는 일이 자연스러워졌다.","하루는 평소보다 솔직하게 고민을 털어놓았다. 네가 귀 기울이자 표정이 편안해졌다."],
       evening:["하루와 역까지 걸었다. 헤어지기 전 그녀는 다음에도 함께 가자고 했다.","수업이 끝난 뒤 카페에 들렀다. 편안한 침묵마저 어색하지 않았다.","하루는 오늘 즐거웠다며 네가 자신을 어떻게 생각하는지 물었다."] },
-    mio: { name:"미나세 미오", image:"assets/characters/Shy.png", fallback:"🎀",
+    mio: { name:"미나세 미오", image:"assets/characters/Expressionless.png", fallback:"🎀",
       morning:["미오는 캠퍼스 입구에서 기다리고 있었다. 반가워하면서도 누구와 왔는지 은근히 확인했다.","미오는 오늘 일정을 함께 보자고 했다. 네 시간을 더 알고 싶어 했다.","미오는 네 옆자리에 앉아 다른 사람과 얼마나 친한지 떠보듯 물었다."],
       evening:["학생회 일을 마치자 미오는 오늘 하루를 독점하고 싶었다고 말했다.","미오는 네가 좋아하는 메뉴를 기억해 냈다. 네 반응을 세심하게 살폈다.","미오는 다음 약속을 확인했다. 네가 애매하게 답하자 웃음이 잠깐 흔들렸다."] },
     rin: { name:"쿠로카와 린", image:"assets/characters/Expressionless.png", fallback:"📚",
