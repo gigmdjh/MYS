@@ -1,380 +1,483 @@
 (() => {
   const $ = (id) => document.getElementById(id);
+  const STORY = window.STORY;
   const STORAGE_KEY = "after-hours-save-v1";
   const AUTOSAVE_KEY = "after-hours-autosave-v1";
   const SLOT_PREFIX = "after-hours-slot-v1-";
-  const freshRelationships = () => Object.fromEntries(Object.keys(window.STORY.characters || {}).map((id) => [id, { affection: 0, trust: 0, obsession: 0, training: 0 }]));
-  const state = { node: window.STORY.start, affection: 0, relationships: freshRelationships(), history: [], seen: [], textSize: "normal", reduceMotion: false };
+  const SETTINGS_KEY = "after-hours-settings-v1";
+  const METRICS = [["affection", "호감도"], ["trust", "신뢰도"], ["obsession", "집착도"], ["training", "조교도"]];
+  const TEXT_SPEEDS = { slow: 45, normal: 25, fast: 10, instant: 0 };
+
+  const freshRelationships = () => Object.fromEntries(Object.keys(STORY.characters || {}).map((id) => [id, { affection: 0, trust: 0, obsession: 0, training: 0 }]));
+  const state = { node: STORY.start, relationships: freshRelationships(), history: [], seen: [] };
+  const settings = { textSize: "normal", textSpeed: "normal", reduceMotion: false };
+
+  // started 전에는 자동 저장하지 않습니다. 첫 화면이 이전 진행 상황을 덮어쓰지 않도록 합니다.
+  let started = false;
+  let pages = [""], page = 0, typingTimer = null, autoTimer = null, toastTimer = null, autoMode = false, lastDeltas = {};
+
   const els = {
-    sceneArt: $("scene-art"), character: $("character-layer"), chapter: $("chapter-label"),
-    scene: $("scene-label"), date: $("date-pill"), affection: $("affection-value"), gauges: $("relationship-gauges"),
-    speaker: $("speaker-name"), text: $("dialogue-text"), progress: $("progress-label"),
-    next: $("next-btn"), choices: $("choice-layer"), overlay: $("overlay"),
-    overlayTitle: $("overlay-title"), overlayContent: $("overlay-content"),
-    status: $("status-message")
+    stage: $("stage"), sceneArt: $("scene-art"), character: $("character-layer"), chapter: $("chapter-label"),
+    scene: $("scene-label"), date: $("date-pill"), gauges: $("relationship-gauges"), panel: $("dialogue-panel"),
+    speaker: $("speaker-name"), text: $("dialogue-text"), reader: $("dialogue-reader"), progress: $("progress-label"),
+    next: $("next-btn"), auto: $("auto-btn"), choices: $("choice-layer"), overlay: $("overlay"),
+    overlayTitle: $("overlay-title"), overlayContent: $("overlay-content"), toast: $("toast")
   };
 
-  function setStatus(message) { els.status.textContent = message; }
-  function currentScene() { return window.STORY.scenes[state.node]; }
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function toast(message) {
+    clearTimeout(toastTimer);
+    els.toast.textContent = message;
+    els.toast.classList.add("show");
+    toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2200);
+  }
+  function currentScene() { return STORY.scenes[state.node]; }
+  function castOf(scene) {
+    if (!scene || !scene.character) return [];
+    return Array.isArray(scene.character) ? scene.character : [scene.character];
+  }
+  function moodOf(scene) {
+    const hour = Number((/(\d{1,2}):\d{2}/.exec(scene.date || "") || [])[1]);
+    if (Number.isNaN(hour)) return "day";
+    if (hour >= 20 || hour < 6) return "night";
+    if (hour >= 16) return "evening";
+    return "day";
+  }
+
+  /* ---------- 장면 ---------- */
   function render() {
     const scene = currentScene();
-    if (!scene) { setStatus("장면 데이터를 찾을 수 없습니다."); return; }
+    if (!scene) { toast("장면 데이터를 찾을 수 없습니다."); return; }
     els.chapter.textContent = scene.chapter || "CHAPTER";
     els.scene.textContent = scene.location || "";
     els.date.textContent = scene.date || "";
-    state.affection = Object.values(state.relationships).reduce((sum, r) => sum + r.affection, 0);
-    els.affection.textContent = state.affection;
-    renderRelationshipGauges();
-    els.speaker.textContent = scene.speaker || "";
-    els.text.textContent = scene.text || "";
-    els.progress.textContent = scene.ending ? "DEMO COMPLETE" : "DAY 01 · STORY";
+    els.date.hidden = !scene.date;
+    els.stage.dataset.mood = moodOf(scene);
     els.sceneArt.style.backgroundImage = scene.background
-      ? "linear-gradient(180deg, #0002, #0002), url('" + scene.background.replace(/'/g, "%27") + "')"
+      ? "url('" + scene.background.replace(/'/g, "%27") + "')"
       : "";
-    els.sceneArt.classList.toggle("has-image", Boolean(scene.background));
-    els.character.replaceChildren();
-    if (scene.character) {
-      const cast = Array.isArray(scene.character) ? scene.character : [scene.character];
-      cast.forEach((person) => {
-        const img = document.createElement("img");
-        img.className = "character-sprite " + (person.position || "center");
-        const characterFolders = {
-          "요코카와 하루": "요코카와 하루",
-          "미나세 미오": "미나세 미오",
-          "쿠로카와 린": "쿠로카와 린"
-        };
-        const folder = characterFolders[person.name];
-        const requestedImage = person.image || "";
-        // 각 캐릭터는 자기 폴더의 이미지로만 표시한다. 다른 캐릭터의 이미지로 대체하지 않는다.
-        img.src = folder && requestedImage
-          ? requestedImage.replace("assets/characters/요코카와 하루/", "assets/characters/" + folder + "/")
-          : requestedImage;
-        img.alt = person.name || "캐릭터";
-        img.onerror = () => {
-          img.remove();
-          const fallback = document.createElement("div");
-          fallback.className = "character-fallback";
-          fallback.textContent = person.fallback || "♙";
-          els.character.appendChild(fallback);
-        };
-        els.character.appendChild(img);
-      });
-    }
+    renderCharacters(scene);
+    renderGauges();
+    els.speaker.textContent = scene.speaker || "";
+    els.panel.classList.toggle("narration", scene.speaker === "나레이션");
     els.choices.hidden = true;
     els.choices.replaceChildren();
-    els.next.hidden = Boolean(scene.choices);
-    els.next.textContent = scene.ending ? "처음부터 다시" : "다음 ↗";
-    if (scene.choices) renderChoices(scene.choices);
-    if (scene.ending) {
-      els.progress.textContent = scene.ending;
-      els.next.hidden = false;
-    }
+    pages = (scene.text || "").split(/\n{2,}/);
+    page = 0;
+    showPage();
     if (!state.seen.includes(state.node)) state.seen.push(state.node);
     autoSave();
+    preload(scene);
   }
 
-  function renderRelationshipGauges() {
-    if (!els.gauges) return;
+  // 각 캐릭터는 자기 이미지로만 표시합니다. 이미지가 없으면 이름이 적힌 실루엣을 보여 줍니다.
+  function silhouette(person) {
+    const box = el("div", "character-fallback " + (person.position || "center"));
+    box.append(el("span", "fallback-icon", person.fallback || "♙"), el("span", "fallback-name", person.name || "캐릭터"), el("small", "", "이미지 준비 중"));
+    return box;
+  }
+  function renderCharacters(scene) {
+    const cast = castOf(scene);
+    const key = JSON.stringify(cast);
+    if (els.character.dataset.key === key) return; // 같은 인물·표정이면 다시 그리지 않아 깜빡임을 막습니다.
+    els.character.dataset.key = key;
+    els.character.replaceChildren();
+    cast.forEach((person) => {
+      if (!person.image) { els.character.appendChild(silhouette(person)); return; }
+      const img = el("img", "character-sprite " + (person.position || "center"));
+      img.alt = person.name || "캐릭터";
+      img.onerror = () => img.replaceWith(silhouette(person));
+      img.src = person.image;
+      els.character.appendChild(img);
+    });
+  }
+  function preload(scene) {
+    const ids = scene.choices ? scene.choices.map((c) => c.next) : [scene.next];
+    ids.forEach((id) => castOf(STORY.scenes[id]).forEach((p) => { if (p.image) new Image().src = p.image; }));
+  }
+
+  function renderGauges() {
     els.gauges.replaceChildren();
-    const metrics = [
-      ["affection", "호감도"],
-      ["trust", "신뢰도"],
-      ["obsession", "집착도"],
-      ["training", "조교도"]
-    ];
-    const scene = currentScene();
-    const cast = scene && scene.character
-      ? (Array.isArray(scene.character) ? scene.character : [scene.character])
-      : [];
-    const presentIds = new Set(cast.map((person) => {
-      return Object.entries(window.STORY.characters || {}).find(([, character]) => character.name === person.name)?.[0];
-    }).filter(Boolean));
-    Object.entries(window.STORY.characters || {}).forEach(([id, character]) => {
-      if (!presentIds.has(id)) return;
-      const values = state.relationships[id] || { affection: 0, trust: 0, obsession: 0, training: 0 };
-      const card = document.createElement("section");
-      card.className = "relationship-mini-card";
-      const name = document.createElement("div");
-      name.className = "relationship-mini-name";
-      name.textContent = character.name;
-      card.appendChild(name);
-      const grid = document.createElement("div");
-      grid.className = "relationship-mini-grid";
-      metrics.forEach(([key, label]) => {
-        const item = document.createElement("div");
-        item.className = "relationship-mini-stat stat-" + key;
-        item.title = label + " " + values[key] + "/100";
-        const tag = document.createElement("span");
-        tag.className = "relationship-mini-tag";
-        tag.textContent = label;
-        const track = document.createElement("span");
-        track.className = "relationship-mini-track";
-        const fill = document.createElement("span");
-        fill.className = "relationship-mini-fill";
-        fill.style.width = (Math.max(0, Math.min(100, Number(values[key]) || 0))) + "%";
+    const present = new Set(castOf(currentScene()).map((p) => p.name));
+    Object.entries(STORY.characters || {}).forEach(([id, character]) => {
+      if (!present.has(character.name)) return;
+      const card = el("section", "gauge-card");
+      card.appendChild(el("div", "gauge-name", character.name));
+      METRICS.forEach(([key, label]) => {
+        const value = state.relationships[id][key];
+        const delta = lastDeltas[id] && lastDeltas[id][key];
+        const row = el("div", "gauge-row stat-" + key);
+        const track = el("span", "gauge-track");
+        const fill = el("span", "gauge-fill");
+        fill.style.width = value + "%";
         track.appendChild(fill);
-        const number = document.createElement("span");
-        number.className = "relationship-mini-number";
-        number.textContent = values[key] + "";
-        item.append(tag, track, number);
-        grid.appendChild(item);
+        const number = el("span", "gauge-number", String(value));
+        if (delta) number.classList.add(delta > 0 ? "up" : "down");
+        row.append(el("span", "gauge-tag", label), track, number);
+        card.appendChild(row);
       });
-      card.append(name, grid);
       els.gauges.appendChild(card);
     });
   }
 
+  /* ---------- 대사 ---------- */
+  function showPage() {
+    stopTyping();
+    clearTimeout(autoTimer);
+    const full = pages[page];
+    const speed = settings.reduceMotion ? 0 : TEXT_SPEEDS[settings.textSpeed];
+    els.reader.textContent = full; // 화면 낭독기에는 완성된 문장을 한 번만 전달합니다.
+    els.text.scrollTop = 0;
+    els.next.hidden = false;
+    els.choices.hidden = true;
+    updateFooter();
+    if (!speed) { els.text.textContent = full; finishPage(); return; }
+    let i = 0;
+    els.text.textContent = "";
+    typingTimer = setInterval(() => {
+      els.text.textContent = full.slice(0, ++i);
+      els.text.scrollTop = els.text.scrollHeight;
+      if (i >= full.length) { stopTyping(); finishPage(); }
+    }, speed);
+  }
+  function stopTyping() { clearInterval(typingTimer); typingTimer = null; }
+  function isLastPage() { return page >= pages.length - 1; }
+  function updateFooter() {
+    const scene = currentScene();
+    els.progress.textContent = scene.ending || (pages.length > 1 ? (page + 1) + " / " + pages.length : "");
+    els.next.textContent = scene.ending && isLastPage() ? "처음부터 다시" : "다음 ▸";
+  }
+  function finishPage() {
+    const scene = currentScene();
+    if (isLastPage() && scene.choices) {
+      els.next.hidden = true;
+      renderChoices(scene.choices);
+      return;
+    }
+    scheduleAuto();
+  }
+  function scheduleAuto() {
+    clearTimeout(autoTimer);
+    const scene = currentScene();
+    if (!autoMode || !els.overlay.hidden || typingTimer) return;
+    if (isLastPage() && (scene.choices || scene.ending)) return;
+    autoTimer = setTimeout(advance, 1200 + pages[page].length * 35);
+  }
+  function setAuto(on) {
+    autoMode = on;
+    els.auto.setAttribute("aria-pressed", String(on));
+    if (on) scheduleAuto(); else clearTimeout(autoTimer);
+  }
+
   function renderChoices(choices) {
-    els.choices.hidden = false;
-    const heading = document.createElement("div");
-    heading.className = "choice-heading";
-    heading.textContent = "어떤 선택을 할까?";
-    els.choices.appendChild(heading);
-    choices.forEach((choice) => {
-      const button = document.createElement("button");
-      button.className = "choice-button";
+    els.choices.replaceChildren(el("div", "choice-heading", "어떤 선택을 할까?"));
+    choices.forEach((choice, index) => {
+      const button = el("button", "choice-button");
       button.type = "button";
-      button.innerHTML = "";
-      const label = document.createElement("span");
-      label.textContent = choice.label;
-      button.appendChild(label);
-      if (choice.hint) {
-        const hint = document.createElement("small");
-        hint.textContent = choice.hint;
-        button.appendChild(hint);
-      }
-      button.addEventListener("click", () => {
-        state.history.push({ speaker: els.speaker.textContent, text: els.text.textContent });
-        applyEffects(choice.effects || {});
-        state.node = choice.next;
-        render();
-      });
+      button.append(el("kbd", "", String(index + 1)), el("span", "choice-label", choice.label));
+      if (choice.hint) button.appendChild(el("small", "", choice.hint));
+      button.addEventListener("click", () => choose(choice));
       els.choices.appendChild(button);
     });
+    els.choices.hidden = false;
+  }
+  function choose(choice) {
+    started = true;
+    state.history.push({ speaker: currentScene().speaker, text: currentScene().text }, { speaker: "선택", text: choice.label });
+    lastDeltas = applyEffects(choice.effects || {});
+    state.node = choice.next;
+    render();
+    const summary = Object.entries(lastDeltas).map(([id, changes]) => {
+      const parts = METRICS.filter(([k]) => changes[k]).map(([k, label]) => label + (changes[k] > 0 ? " ▲" : " ▼") + Math.abs(changes[k]));
+      return parts.length ? STORY.characters[id].name + " " + parts.join(" · ") : "";
+    }).filter(Boolean);
+    if (summary.length) toast(summary.join("\n"));
   }
 
   function applyEffects(effects) {
+    const applied = {};
     Object.entries(effects).forEach(([id, changes]) => {
       if (!state.relationships[id]) return;
       Object.entries(changes).forEach(([key, delta]) => {
         if (!(key in state.relationships[id])) return;
         const scaledDelta = Number(delta || 0) === 0 ? 0 : Math.sign(Number(delta)) * Math.max(1, Math.round(Math.abs(Number(delta)) * 2.5));
-        state.relationships[id][key] = Math.max(0, Math.min(100, state.relationships[id][key] + scaledDelta));
+        const before = state.relationships[id][key];
+        state.relationships[id][key] = Math.max(0, Math.min(100, before + scaledDelta));
+        (applied[id] = applied[id] || {})[key] = state.relationships[id][key] - before;
       });
     });
+    return applied;
   }
+
+  // 기준값은 게이지에 보이는 수치(0~100)와 같은 단위입니다. 밸런스는 여기서 조정합니다.
+  const ENDING_RULES = {
+    darkObsession: 14, darkGap: 8,    // 미오: 집착도가 높고, 신뢰도보다 이만큼 앞서면 어두운 결말
+    minBond: 22,                      // 호감+신뢰가 가장 높은 인물도 이보다 낮으면 혼자 결말
+    loveAffection: 15, loveTrust: 12,
+    friendAffection: 8, friendTrust: 10
+  };
   function resolveEnding() {
     const r = state.relationships;
-    if (r.mio && r.mio.obsession >= 4 && r.mio.trust <= 1) return "ending_obsession";
+    const rule = ENDING_RULES;
+    if (r.mio && r.mio.obsession >= rule.darkObsession && r.mio.obsession - r.mio.trust >= rule.darkGap) return "ending_obsession";
     const scores = Object.entries(r).map(([id, v]) => [id, v.affection + v.trust]).sort((a, b) => b[1] - a[1]);
-    if (!scores.length || scores[0][1] < 3) return "ending_lonely";
+    if (!scores.length || scores[0][1] < rule.minBond) return "ending_lonely";
     const [id] = scores[0];
     const v = r[id];
-    if (id === "haru") {
-      if (v.affection >= 5 && v.trust >= 4) return "ending_haru";
-      if (v.affection >= 2) return "ending_haru_friend";
-      return "ending_haru_bad";
-    }
-    if (id === "mio") {
-      if (v.affection >= 5 && v.trust >= 3 && v.obsession < 4) return "ending_mio";
-      return "ending_mio_friend";
-    }
-    if (id === "rin") {
-      if (v.affection >= 5 && v.trust >= 4) return "ending_rin";
-      if (v.affection >= 2) return "ending_rin_friend";
-      return "ending_rin_bad";
-    }
-    return "ending_lonely";
+    if (v.affection >= rule.loveAffection && v.trust >= rule.loveTrust) return "ending_" + id;
+    if (id === "mio" || (v.affection >= rule.friendAffection && v.trust >= rule.friendTrust)) return "ending_" + id + "_friend";
+    return "ending_" + id + "_bad";
   }
+
   function advance() {
     const scene = currentScene();
+    if (typingTimer) { stopTyping(); els.text.textContent = pages[page]; finishPage(); return; }
+    if (!isLastPage()) { page += 1; showPage(); return; }
     if (scene.choices) return;
+    started = true;
+    lastDeltas = {};
     if (scene.resolveEnding) {
+      state.history.push({ speaker: scene.speaker, text: scene.text });
       state.node = resolveEnding();
+      setAuto(false);
       render();
-      setStatus("관계 수치와 선택에 따라 엔딩이 결정되었습니다.");
+      toast("관계 수치와 선택에 따라 엔딩이 결정되었습니다.");
       return;
     }
-    if (scene.ending || !scene.next) {
-      state.node = window.STORY.start;
-      state.affection = 0;
-      state.relationships = freshRelationships();
-      state.history = [];
-      state.seen = [];
-      render();
-      setStatus("새 게임을 시작했습니다.");
-      return;
-    }
+    if (scene.ending || !scene.next) { newGame(); return; }
     state.history.push({ speaker: scene.speaker, text: scene.text });
     state.node = scene.next;
     render();
   }
+  function newGame() {
+    started = true;
+    lastDeltas = {};
+    Object.assign(state, { node: STORY.start, relationships: freshRelationships(), history: [], seen: [] });
+    setAuto(false);
+    render();
+    closeOverlay();
+    toast("새 게임을 시작했습니다.");
+  }
 
-  function openOverlay(title, content) {
-    els.overlayTitle.textContent = title;
-    els.overlayContent.replaceChildren();
-    els.overlayContent.appendChild(content);
-    els.overlay.hidden = false;
-    $("overlay-close").focus();
+  /* ---------- 저장 ---------- */
+  function readJSON(key) { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; } }
+  function readSave(key) { const data = readJSON(key); return data && STORY.scenes[data.node] ? data : null; }
+  function writeJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
+  function snapshot() { return { ...state, savedAt: new Date().toISOString() }; }
+  function autoSave() { if (started) writeJSON(AUTOSAVE_KEY, snapshot()); }
+  function saveTo(key, message) {
+    toast(writeJSON(key, snapshot()) ? message : "저장할 수 없습니다. 브라우저 저장 공간 설정을 확인해 주세요.");
   }
-  function closeOverlay() { els.overlay.hidden = true; }
-  function button(label, action) {
-    const b = document.createElement("button");
-    b.className = "overlay-action"; b.type = "button"; b.textContent = label;
-    b.addEventListener("click", action); return b;
-  }
-  function snapshot() { return { ...state, relationships: JSON.parse(JSON.stringify(state.relationships)), history: state.history.slice(), seen: state.seen.slice(), savedAt: new Date().toISOString() }; }
-  function autoSave() {
-    try { localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(snapshot())); } catch (e) { /* best effort */ }
-  }
-  function saveGame() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot())); setStatus("빠른 저장을 완료했습니다."); }
-    catch (e) { setStatus("저장할 수 없습니다. 브라우저 저장 공간 설정을 확인해 주세요."); }
-  }
-  function hasSave(key) { try { return Boolean(localStorage.getItem(key)); } catch (e) { return false; } }
   function restoreFromKey(key) {
-    try {
-      const raw = localStorage.getItem(key);
-      if (!raw) { setStatus("해당 저장 데이터가 없습니다."); return false; }
-      const data = JSON.parse(raw);
-      if (!data || !window.STORY.scenes[data.node]) throw new Error("invalid node");
-      state.node = data.node;
-      const defaults = freshRelationships();
-      state.relationships = defaults;
-      Object.keys(defaults).forEach((id) => {
-        const old = data.relationships && data.relationships[id];
-        if (old) Object.keys(defaults[id]).forEach((k) => { defaults[id][k] = Math.max(0, Math.min(100, Number(old[k]) || 0)); });
-      });
-      state.affection = Number(data.affection || 0);
-      state.history = Array.isArray(data.history) ? data.history : [];
-      state.seen = Array.isArray(data.seen) ? data.seen : [];
-      state.textSize = data.textSize === "large" ? "large" : "normal";
-      state.reduceMotion = Boolean(data.reduceMotion);
-      document.body.classList.toggle("large-text", state.textSize === "large");
-      document.body.classList.toggle("reduce-motion", state.reduceMotion);
-      render(); closeOverlay(); setStatus("저장 데이터를 불러왔습니다."); return true;
-    } catch (e) { setStatus("저장 데이터를 읽지 못했습니다."); return false; }
+    const data = readSave(key);
+    if (!data) { toast("불러올 수 있는 저장 데이터가 없습니다."); return false; }
+    const relationships = freshRelationships();
+    Object.keys(relationships).forEach((id) => {
+      const old = data.relationships && data.relationships[id];
+      if (old) Object.keys(relationships[id]).forEach((k) => { relationships[id][k] = Math.max(0, Math.min(100, Number(old[k]) || 0)); });
+    });
+    Object.assign(state, {
+      node: data.node, relationships,
+      history: Array.isArray(data.history) ? data.history : [],
+      seen: Array.isArray(data.seen) ? data.seen : []
+    });
+    started = true;
+    lastDeltas = {};
+    setAuto(false);
+    closeOverlay();
+    render();
+    toast("저장 데이터를 불러왔습니다.");
+    return true;
   }
-  function saveSlot(slot) {
-    try { localStorage.setItem(SLOT_PREFIX + slot, JSON.stringify(snapshot())); setStatus("저장 슬롯 " + slot + "에 저장했습니다."); showSaveSlots("save"); }
-    catch (e) { setStatus("저장 공간이 부족하거나 브라우저에서 저장을 차단했습니다."); }
+
+  /* ---------- 창 ---------- */
+  let returnFocus = null;
+  function openOverlay(title, content) {
+    clearTimeout(autoTimer);
+    if (els.overlay.hidden) returnFocus = document.activeElement;
+    els.overlayTitle.textContent = title;
+    els.overlayContent.replaceChildren(content);
+    els.overlay.hidden = false;
+    (els.overlayContent.querySelector("button:not(:disabled), select") || $("overlay-close")).focus();
+  }
+  function closeOverlay() {
+    if (els.overlay.hidden) return;
+    els.overlay.hidden = true;
+    if (returnFocus && returnFocus.isConnected) returnFocus.blur();
+    scheduleAuto();
+  }
+  function button(label, action, className) {
+    const b = el("button", "overlay-action" + (className ? " " + className : ""), label);
+    b.type = "button";
+    b.addEventListener("click", action);
+    return b;
+  }
+  function slotSummary(data) {
+    if (!data) return "비어 있음";
+    const scene = STORY.scenes[data.node];
+    const when = data.savedAt ? new Date(data.savedAt).toLocaleString("ko-KR") : "저장 시간 정보 없음";
+    return [scene.chapter, scene.location].filter(Boolean).join(" · ") + "\n" + when;
   }
   function showSaveSlots(mode) {
-    const box = document.createElement("div");
-    const note = document.createElement("p"); note.className = "overlay-note";
-    note.textContent = mode === "save" ? "슬롯을 선택하면 현재 진행 상황을 저장합니다. 기존 저장 데이터는 덮어씁니다." : "선택한 슬롯의 진행 상황을 불러옵니다.";
-    box.appendChild(note);
-    for (let slot = 1; slot <= 3; slot++) {
-      const key = SLOT_PREFIX + slot;
-      let data = null; try { data = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) {}
-      const card = document.createElement("section"); card.className = "slot-card";
-      const title = document.createElement("div"); title.className = "slot-title"; title.textContent = "저장 슬롯 " + slot;
-      const meta = document.createElement("p"); meta.className = "slot-meta";
-      meta.textContent = data ? ((window.STORY.scenes[data.node]?.location || data.node) + " · " + (data.savedAt ? new Date(data.savedAt).toLocaleString("ko-KR") : "저장 시간 정보 없음")) : "비어 있음";
-      const actions = document.createElement("div"); actions.className = "slot-actions";
-      if (mode === "save") actions.appendChild(button("여기에 저장", () => saveSlot(slot)));
-      else {
-        const load = button("불러오기", () => restoreFromKey(key)); if (!data) load.disabled = true;
-        const del = button("삭제", () => { localStorage.removeItem(key); showSaveSlots(mode); }); del.classList.add("danger-action"); if (!data) del.disabled = true;
+    const box = el("div");
+    box.appendChild(el("p", "overlay-note", mode === "save" ? "저장할 위치를 선택하세요." : "불러올 데이터를 선택하세요."));
+    const slots = [[STORAGE_KEY, "빠른 저장"], [SLOT_PREFIX + 1, "저장 슬롯 1"], [SLOT_PREFIX + 2, "저장 슬롯 2"], [SLOT_PREFIX + 3, "저장 슬롯 3"]];
+    if (mode === "load") slots.unshift([AUTOSAVE_KEY, "자동 저장"]);
+    slots.forEach(([key, name]) => {
+      const data = readSave(key);
+      const card = el("section", "slot-card");
+      const actions = el("div", "slot-actions");
+      if (mode === "save") {
+        actions.appendChild(button(data ? "덮어쓰기" : "여기에 저장", () => {
+          if (data && !confirm(name + "의 기존 데이터를 덮어쓸까요?")) return;
+          started = true;
+          saveTo(key, name + "에 저장했습니다.");
+          showSaveSlots(mode);
+        }));
+      } else {
+        const load = button("불러오기", () => restoreFromKey(key));
+        const del = button("삭제", () => {
+          if (!confirm(name + " 데이터를 삭제할까요?")) return;
+          try { localStorage.removeItem(key); } catch (e) { toast("삭제하지 못했습니다."); }
+          showSaveSlots(mode);
+        }, "danger-action");
+        load.disabled = del.disabled = !data;
         actions.append(load, del);
       }
-      card.append(title, meta, actions); box.appendChild(card);
-    }
-    openOverlay(mode === "save" ? "저장 슬롯" : "불러오기", box);
+      card.append(el("div", "slot-title", name), el("p", "slot-meta", slotSummary(data)), actions);
+      box.appendChild(card);
+    });
+    openOverlay(mode === "save" ? "저장하기" : "불러오기", box);
   }
   function showMainMenu() {
-    const box = document.createElement("div");
-    const grid = document.createElement("div"); grid.className = "main-menu-grid";
-    const action = (label, fn) => { const b = button(label, fn); grid.appendChild(b); };
-    action("이어서 하기", () => {
-      if (!restoreFromKey(AUTOSAVE_KEY) && hasSave(STORAGE_KEY)) restoreFromKey(STORAGE_KEY);
-      else if (!hasSave(AUTOSAVE_KEY) && !hasSave(STORAGE_KEY)) setStatus("불러올 진행 상황이 없습니다.");
-    });
-    action("새 게임", () => {
-      if (!confirm("처음부터 새 게임을 시작할까요? 기존 저장 슬롯은 유지됩니다.")) return;
-      state.node = window.STORY.start; state.affection = 0; state.relationships = freshRelationships(); state.history = []; state.seen = [];
-      render(); closeOverlay(); setStatus("새 게임을 시작했습니다.");
-    });
-    action("게임 저장", () => showSaveSlots("save"));
-    action("저장 불러오기", () => showSaveSlots("load"));
-    action("설정", showSettings); action("계속하기", closeOverlay);
-    box.append(grid); openOverlay("AFTER HOURS", box);
+    const box = el("div", "main-menu-grid");
+    const auto = readSave(AUTOSAVE_KEY) ? AUTOSAVE_KEY : STORAGE_KEY;
+    const resume = button(started ? "계속하기" : "이어서 하기", () => { if (started) closeOverlay(); else restoreFromKey(auto); }, "primary-action");
+    resume.disabled = !started && !readSave(auto);
+    box.append(
+      resume,
+      button("새 게임", () => {
+        const hasProgress = started || readSave(AUTOSAVE_KEY);
+        if (hasProgress && !confirm("처음부터 시작할까요? 자동 저장은 새 진행 상황으로 바뀌고, 저장 슬롯은 유지됩니다.")) return;
+        newGame();
+      }),
+      button("저장하기", () => showSaveSlots("save")),
+      button("불러오기", () => showSaveSlots("load")),
+      button("설정", showSettings),
+      el("p", "menu-note", "모든 등장인물은 성인입니다. 저장 데이터는 이 기기의 브라우저에 보관됩니다.")
+    );
+    openOverlay("메뉴", box);
   }
-  function loadGame() { if (hasSave(STORAGE_KEY)) restoreFromKey(STORAGE_KEY); else setStatus("빠른 저장 데이터가 없습니다."); }
   function showLog() {
-    const list = document.createElement("ol"); list.className = "log-list";
-    const entries = [...state.history, { speaker: els.speaker.textContent, text: els.text.textContent }];
-    entries.forEach((entry) => {
-      const li = document.createElement("li");
-      const name = document.createElement("strong"); name.textContent = entry.speaker || "나레이션";
-      const body = document.createElement("span"); body.textContent = entry.text || "";
-      li.append(name, body); list.appendChild(li);
+    const list = el("ol", "log-list");
+    [...state.history, { speaker: currentScene().speaker, text: currentScene().text }].forEach((entry) => {
+      const li = el("li", entry.speaker === "선택" ? "log-choice" : "");
+      li.append(el("strong", "", entry.speaker || "나레이션"), el("span", "", entry.text || ""));
+      list.appendChild(li);
     });
-    if (!entries.length) list.textContent = "아직 대화 기록이 없습니다.";
     openOverlay("대화 기록", list);
+    list.scrollTop = list.scrollHeight;
   }
   function showRelationships() {
-    const box = document.createElement("div");
-    const note = document.createElement("p"); note.className = "overlay-note";
-    note.textContent = "수치는 0~100 범위입니다. 호감이 높아도 신뢰가 낮거나 집착이 높으면 다른 결말이 나올 수 있습니다.";
-    box.appendChild(note);
-    Object.entries(window.STORY.characters || {}).forEach(([id, character]) => {
-      const r = state.relationships[id] || { affection: 0, trust: 0, obsession: 0 };
-      const section = document.createElement("section");
-      section.style.cssText = "padding:12px 0;border-bottom:1px solid var(--line)";
-      const title = document.createElement("strong"); title.textContent = character.name + " · " + character.role;
-      title.style.color = "var(--accent)";
-      const desc = document.createElement("p"); desc.className = "overlay-note"; desc.textContent = character.description;
-      const stats = document.createElement("p"); stats.style.cssText = "font-size:12px;line-height:1.9;margin:8px 0 0";
-      stats.textContent = "호감도 " + r.affection + "/100　신뢰도 " + r.trust + "/100　조교도 " + r.training + "/100　집착도 " + r.obsession + "/100";
-      section.append(title, desc, stats); box.appendChild(section);
+    const box = el("div");
+    box.appendChild(el("p", "overlay-note", "수치는 0~100 범위입니다. 호감이 높아도 신뢰가 낮거나 집착이 높으면 다른 결말이 나올 수 있습니다."));
+    Object.entries(STORY.characters || {}).forEach(([id, character]) => {
+      const r = state.relationships[id];
+      const section = el("section", "relation-section");
+      section.append(
+        el("strong", "", character.name + " · " + character.role),
+        el("p", "overlay-note", character.description),
+        el("p", "relation-stats", METRICS.map(([k, label]) => label + " " + r[k]).join("　"))
+      );
+      box.appendChild(section);
     });
     openOverlay("관계 상태", box);
   }
+  function applySettings() {
+    document.body.classList.toggle("large-text", settings.textSize === "large");
+    document.body.classList.toggle("reduce-motion", settings.reduceMotion);
+  }
+  function settingRow(label, control) {
+    const row = el("label", "setting-row", label);
+    row.appendChild(control);
+    return row;
+  }
+  function selectControl(key, options) {
+    const select = el("select");
+    options.forEach(([value, label]) => { const o = el("option", "", label); o.value = value; select.appendChild(o); });
+    select.value = settings[key];
+    select.addEventListener("change", () => { settings[key] = select.value; applySettings(); writeJSON(SETTINGS_KEY, settings); });
+    return select;
+  }
   function showSettings() {
-    const box = document.createElement("div");
-    const textRow = document.createElement("label"); textRow.className = "setting-row";
-    textRow.textContent = "대사 글자 크기";
-    const select = document.createElement("select");
-    [["normal","기본"],["large","크게"]].forEach(([v, label]) => {
-      const option = document.createElement("option"); option.value = v; option.textContent = label; select.appendChild(option);
-    });
-    select.value = state.textSize;
-    select.addEventListener("change", () => {
-      state.textSize = select.value;
-      document.body.classList.toggle("large-text", state.textSize === "large"); autoSave();
-    });
-    textRow.appendChild(select);
-    const motionRow = document.createElement("label"); motionRow.className = "setting-row";
-    motionRow.textContent = "움직임 줄이기";
-    const check = document.createElement("input"); check.type = "checkbox";
-    check.checked = state.reduceMotion;
-    check.addEventListener("change", () => { state.reduceMotion = check.checked; document.body.classList.toggle("reduce-motion", state.reduceMotion); autoSave(); });
-    motionRow.appendChild(check);
-    const note = document.createElement("p"); note.className = "overlay-note";
-    note.textContent = "이미지 교체는 assets 폴더에 파일을 넣고 js/story.js의 경로를 수정하면 됩니다.";
-    box.append(textRow, motionRow, note);
+    const check = el("input");
+    check.type = "checkbox";
+    check.checked = settings.reduceMotion;
+    check.addEventListener("change", () => { settings.reduceMotion = check.checked; applySettings(); writeJSON(SETTINGS_KEY, settings); });
+    const box = el("div");
+    box.append(
+      settingRow("대사 글자 크기", selectControl("textSize", [["normal", "기본"], ["large", "크게"]])),
+      settingRow("글자 출력 속도", selectControl("textSpeed", [["slow", "느리게"], ["normal", "보통"], ["fast", "빠르게"], ["instant", "즉시"]])),
+      settingRow("움직임 줄이기", check),
+      el("p", "overlay-note", "단축키: Space·Enter 다음 / 1~3 선택 / A 자동 진행 / L 대화 기록 / H 화면 가리기 / Esc 메뉴")
+    );
     openOverlay("설정", box);
   }
 
-  const relationButton = document.createElement("button");
-  relationButton.className = "quiet-button"; relationButton.type = "button"; relationButton.textContent = "관계 상태";
-  relationButton.addEventListener("click", showRelationships);
-  document.querySelector(".top-actions").insertBefore(relationButton, document.querySelector(".top-actions").firstChild);
+  /* ---------- 입력 ---------- */
+  function setUiHidden(hidden) {
+    document.body.classList.toggle("ui-hidden", hidden);
+    if (hidden) setAuto(false);
+  }
   els.next.addEventListener("click", advance);
+  els.auto.addEventListener("click", () => setAuto(!autoMode));
   $("menu-btn").addEventListener("click", showMainMenu);
-  $("save-btn").addEventListener("click", saveGame);
-  $("load-btn").addEventListener("click", loadGame);
+  $("save-btn").addEventListener("click", () => showSaveSlots("save"));
+  $("load-btn").addEventListener("click", () => showSaveSlots("load"));
   $("log-btn").addEventListener("click", showLog);
-  $("settings-btn").addEventListener("click", showSettings);
+  $("relation-btn").addEventListener("click", showRelationships);
+  $("hide-btn").addEventListener("click", (event) => { event.stopPropagation(); setUiHidden(true); });
   $("overlay-close").addEventListener("click", closeOverlay);
   els.overlay.addEventListener("click", (event) => { if (event.target === els.overlay) closeOverlay(); });
+  els.stage.addEventListener("click", (event) => {
+    if (event.target.closest("button, a, select, input, .overlay, .choice-layer")) return;
+    if (document.body.classList.contains("ui-hidden")) { setUiHidden(false); return; }
+    // 엔딩에서는 화면을 잘못 눌러 새 게임이 시작되지 않도록 버튼으로만 진행합니다.
+    if (currentScene().ending && isLastPage() && !typingTimer) return;
+    advance();
+  });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeOverlay();
-    if ((event.key === " " || event.key === "Enter") && els.overlay.hidden && !event.target.closest("button, a, select, input")) {
-      event.preventDefault(); advance();
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (document.body.classList.contains("ui-hidden")) { event.preventDefault(); setUiHidden(false); return; }
+    if (event.key === "Escape") { if (els.overlay.hidden) showMainMenu(); else closeOverlay(); return; }
+    if (!els.overlay.hidden || event.target.closest("select, input")) return;
+    if (event.code === "KeyA") setAuto(!autoMode);
+    else if (event.code === "KeyL") showLog();
+    else if (event.code === "KeyH") setUiHidden(true);
+    else if (/^[1-9]$/.test(event.key) && !els.choices.hidden) {
+      const choice = currentScene().choices[Number(event.key) - 1];
+      if (choice) choose(choice);
+    } else if ((event.key === " " || event.key === "Enter") && !event.target.closest("button, a")) {
+      event.preventDefault();
+      if (currentScene().ending && isLastPage() && !typingTimer) return;
+      advance();
     }
   });
+
+  const savedSettings = readJSON(SETTINGS_KEY);
+  if (savedSettings) {
+    if (["normal", "large"].includes(savedSettings.textSize)) settings.textSize = savedSettings.textSize;
+    if (savedSettings.textSpeed in TEXT_SPEEDS) settings.textSpeed = savedSettings.textSpeed;
+    settings.reduceMotion = Boolean(savedSettings.reduceMotion);
+  } else {
+    settings.reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+  applySettings();
   render();
   showMainMenu();
 })();
